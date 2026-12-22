@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.pulseforge.a16.booster.JavaEmulatorTurbo
@@ -14,27 +16,32 @@ import com.pulseforge.a16.telemetry.TelemetryCollector
 
 /**
  * Zero-Touch Foreground Game Auto-Detector (One UI 9.0 / Android 17).
- * - Grant Accessibility + Overlay ONCE, close PulseForge completely.
- * - Uses TYPE_WINDOW_STATE_CHANGED only (canRetrieveWindowContent=false -> near-zero battery!).
- * - Ignores SystemUI (notification shade), keyboards, volume dialogs, and PulseForge itself
- *   so the slide-bar NEVER flickers during gameplay.
- * - Automatically shows GameBoosterOverlayService when ANY game opens (CATEGORY_GAME,
- *   32 profiled game packages, or user-added custom apps), and auto-hides on exit!
+ * - Uses TYPE_WINDOW_STATE_CHANGED only (near-zero battery).
+ * - Ignores SystemUI, Play Services (GPGS), Play Store, Gaming Hub, keyboards,
+ *   and transient Dialog/PopupWindow events so the slide-bar NEVER vanishes after 0.5s.
+ * - Uses a 1200ms debounced hide when exiting to Home/non-game apps, and cleanly
+ *   stops the overlay service so its notification disappears immediately on exit.
  */
 class GameAutoDetectService : AccessibilityService() {
 
     private var knownGamePackages: Set<String> = emptySet()
     private var activeGamePkg: String? = null
-    private var lastNonTransientPkg: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingHide: Runnable? = null
 
     private val transientSystemPkgs = setOf(
         "com.android.systemui",
         "android",
         "com.google.android.permissioncontroller",
+        "com.samsung.android.permissioncontroller",
         "com.samsung.android.honeyboard",
         "com.google.android.inputmethod.latin",
         "com.samsung.android.game.gametools",
-        "com.google.android.play.games"
+        "com.samsung.android.game.gamehome",
+        "com.google.android.play.games",
+        "com.google.android.gms",
+        "com.android.vending",
+        "com.samsung.android.app.aodservice"
     )
 
     override fun onServiceConnected() {
@@ -52,19 +59,22 @@ class GameAutoDetectService : AccessibilityService() {
         if (!Settings.canDrawOverlays(this)) return
 
         val pkg = event.packageName?.toString() ?: return
+        val cls = event.className?.toString() ?: ""
+
+        // Ignore transient system/overlay/dialog windows that fire 0.5s after game launch
         if (pkg in transientSystemPkgs || pkg.contains("inputmethod")) return
+        if (cls.contains("PopupWindow") || cls.contains("Toast")) return
+
         if (pkg == packageName) {
-            if (activeGamePkg != null && AutoPrefs.isAutoHide(this)) {
-                activeGamePkg = null
-                startService(Intent(this, GameBoosterOverlayService::class.java).apply { action = GameBoosterOverlayService.ACTION_HIDE })
-            }
+            scheduleHide()
             return
         }
-        if (pkg == lastNonTransientPkg) return
-        lastNonTransientPkg = pkg
 
-        val isGame = isGamePackage(pkg)
-        if (isGame) {
+        if (isGamePackage(pkg)) {
+            // Cancel any pending hide if game window re-asserts focus
+            pendingHide?.let { handler.removeCallbacks(it) }
+            pendingHide = null
+
             if (activeGamePkg != pkg) {
                 activeGamePkg = pkg
                 AutoPrefs.setLastGame(this, pkg)
@@ -77,20 +87,29 @@ class GameAutoDetectService : AccessibilityService() {
                     TelemetryCollector.setDndEnabled(this, true)
                 }
             }
-        } else {
-            // User exited game to Home / WhatsApp / Settings -> cleanly auto-hide!
-            if (activeGamePkg != null && AutoPrefs.isAutoHide(this)) {
-                val prev = activeGamePkg
+        } else if (activeGamePkg != null && AutoPrefs.isAutoHide(this)) {
+            // Debounce hide by 1200ms so brief splash/transition windows don't kill the bar
+            scheduleHide()
+        }
+    }
+
+    private fun scheduleHide() {
+        if (activeGamePkg == null) return
+        pendingHide?.let { handler.removeCallbacks(it) }
+        val r = Runnable {
+            val prev = activeGamePkg
+            if (prev != null) {
                 activeGamePkg = null
-                val hideIntent = Intent(this, GameBoosterOverlayService::class.java).apply {
+                startService(Intent(this, GameBoosterOverlayService::class.java).apply {
                     action = GameBoosterOverlayService.ACTION_HIDE
-                }
-                startService(hideIntent)
-                if (prev != null && AutoPrefs.isAutoDnd(this)) {
+                })
+                if (AutoPrefs.isAutoDnd(this)) {
                     TelemetryCollector.setDndEnabled(this, false)
                 }
             }
         }
+        pendingHide = r
+        handler.postDelayed(r, 1200L)
     }
 
     private fun isGamePackage(pkg: String): Boolean {
@@ -118,6 +137,6 @@ class GameAutoDetectService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // No-op: Android manages lifecycle cleanly.
+        pendingHide?.let { handler.removeCallbacks(it) }
     }
 }

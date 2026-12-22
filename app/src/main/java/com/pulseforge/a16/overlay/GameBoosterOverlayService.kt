@@ -142,6 +142,9 @@ class GameBoosterOverlayService : Service() {
                 removeMiniPill()
                 removeAfkOverlay()
                 AutoLagHealer.restoreBrightnessIfSaved(this)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
             }
             ACTION_SHOW_FOR_GAME -> {
                 val pkg = intent.getStringExtra(EXTRA_GAME_PKG) ?: ""
