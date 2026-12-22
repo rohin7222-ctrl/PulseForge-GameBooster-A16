@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -130,6 +131,16 @@ class GameBoosterOverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         buildOverlay()
         handler.post(updater)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val dm = resources.displayMetrics
+        val maxY = (dm.heightPixels - 160).coerceAtLeast(60)
+        rootParams.y = (dm.heightPixels * AutoPrefs.getEdgeYFrac(this)).toInt().coerceIn(40, maxY)
+        try {
+            windowManager.updateViewLayout(rootContainer, rootParams)
+        } catch (_: Throwable) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

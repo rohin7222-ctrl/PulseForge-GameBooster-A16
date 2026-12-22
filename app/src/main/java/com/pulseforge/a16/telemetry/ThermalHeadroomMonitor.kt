@@ -31,7 +31,7 @@ object ThermalHeadroomMonitor {
                 Float.NaN
             }
         }
-        val estimated = hr.isNaN() || hr < 0f
+        val estimated = hr.isNaN() || hr < 0f || (batteryTempC < 37.5f && hr >= 0.85f)
         if (estimated) {
             hr = ((batteryTempC - 30.0f) / 13.5f).coerceIn(0f, 1.25f)
             if (isCharging) hr = (hr + 0.09f).coerceAtMost(1.25f)
