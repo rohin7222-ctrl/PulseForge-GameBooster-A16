@@ -139,7 +139,7 @@ class GameBoosterOverlayService : Service() {
         val maxY = (dm.heightPixels - 160).coerceAtLeast(60)
         rootParams.y = (dm.heightPixels * AutoPrefs.getEdgeYFrac(this)).toInt().coerceIn(40, maxY)
         try {
-            windowManager.updateViewLayout(rootContainer, rootParams)
+            rootView?.let { windowManager.updateViewLayout(it, rootParams) }
         } catch (_: Throwable) {}
     }
 
