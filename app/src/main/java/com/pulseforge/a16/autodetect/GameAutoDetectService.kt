@@ -112,11 +112,20 @@ class GameAutoDetectService : AccessibilityService() {
         handler.postDelayed(r, 1200L)
     }
 
+    private val knownGameKeywords = listOf(
+        "payback", "pubg", "bgmi", "freefire", "dts.freefire", "codm", "activision.callofduty",
+        "roblox", "minecraft", "pojav", "mojo", "zalith", "genshin", "honkai", "wuthering",
+        "asphalt", "efootball", "fifa", "brawlstars", "clashroyale", "clashofclans", "stumble"
+    )
+
     private fun isGamePackage(pkg: String): Boolean {
         if (pkg in AutoPrefs.getIgnoredGames(this)) return false
         if (pkg in AutoPrefs.getCustomGames(this)) return true
         if (JavaEmulatorTurbo.isJavaEmulator(pkg)) return true
         if (pkg in knownGamePackages) return true
+
+        val lowPkg = pkg.lowercase()
+        if (knownGameKeywords.any { lowPkg.contains(it) }) return true
 
         return try {
             val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -127,9 +136,11 @@ class GameAutoDetectService : AccessibilityService() {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && info.category == ApplicationInfo.CATEGORY_GAME) {
                 true
+            } else if (@Suppress("DEPRECATION") (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0) {
+                true
             } else {
-                @Suppress("DEPRECATION")
-                (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+                val label = packageManager.getApplicationLabel(info).toString().lowercase()
+                knownGameKeywords.any { label.contains(it) }
             }
         } catch (_: Throwable) {
             false

@@ -49,18 +49,40 @@ object TelemetryCollector {
         )
     }
 
-    /** Safe Level-1 RAM trim without root: requests Android to close non-essential cached apps. */
-    fun trimBackgroundApps(context: Context): Int {
+    /**
+     * Safe Level-1 RAM trim without root.
+     * Note: On Android 14–17, runningAppProcesses only returns our own process!
+     * Instead, we iterate non-system installed user apps (allowed via QUERY_ALL_PACKAGES),
+     * skip our own app, the active game, Shizuku, launchers, and keyboards, and request
+     * ActivityManager to reclaim their cached background memory.
+     */
+    fun trimBackgroundApps(context: Context, excludePkg: String? = null): Int {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val before = read(context).ramFreeMb
-        @Suppress("DEPRECATION")
-        val procs = am.runningAppProcesses.orEmpty()
-        for (p in procs) {
-            if (p.processName != context.packageName &&
-                p.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
-            ) {
-                am.killBackgroundProcesses(p.processName)
+        val keepPkgs = setOf(
+            context.packageName,
+            "moe.shizuku.privileged.api",
+            "com.sec.android.app.launcher",
+            "com.samsung.android.honeyboard",
+            "com.google.android.inputmethod.latin",
+            "com.samsung.android.game.gamehome",
+            "com.samsung.android.game.gametools"
+        )
+        try {
+            val pm = context.packageManager
+            val apps = pm.getInstalledApplications(0)
+            for (app in apps) {
+                val p = app.packageName
+                val isSystem = (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                    (app.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+                if (!isSystem && p != excludePkg && p !in keepPkgs) {
+                    try {
+                        am.killBackgroundProcesses(p)
+                    } catch (_: Throwable) {
+                    }
+                }
             }
+        } catch (_: Throwable) {
         }
         val after = read(context).ramFreeMb
         return (after - before).coerceAtLeast(0)

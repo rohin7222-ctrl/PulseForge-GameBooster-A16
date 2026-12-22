@@ -32,8 +32,8 @@ object AutoPrefs {
     fun isRightEdge(ctx: Context) = sp(ctx).getBoolean(KEY_RIGHT_EDGE, true)
     fun setRightEdge(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(KEY_RIGHT_EDGE, v).apply()
 
-    fun getEdgeYFrac(ctx: Context) = sp(ctx).getFloat(KEY_EDGE_Y_FRAC, 0.58f)
-    fun setEdgeYFrac(ctx: Context, v: Float) = sp(ctx).edit().putFloat(KEY_EDGE_Y_FRAC, v.coerceIn(0.15f, 0.85f)).apply()
+    fun getEdgeYFrac(ctx: Context) = sp(ctx).getFloat(KEY_EDGE_Y_FRAC, 0.34f).coerceIn(0.15f, 0.72f)
+    fun setEdgeYFrac(ctx: Context, v: Float) = sp(ctx).edit().putFloat(KEY_EDGE_Y_FRAC, v.coerceIn(0.15f, 0.72f)).apply()
 
     fun getCustomGames(ctx: Context): Set<String> = sp(ctx).getStringSet(KEY_CUSTOM_GAMES, emptySet())?.toSet() ?: emptySet()
     fun toggleCustomGame(ctx: Context, pkg: String) {

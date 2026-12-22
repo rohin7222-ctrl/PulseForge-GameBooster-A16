@@ -25,7 +25,7 @@ object BoostEngine {
 
     fun runPreGameBoost(context: Context, pkg: String): BoostResult {
         val isJava = JavaEmulatorTurbo.isJavaEmulator(pkg)
-        val freedMb = TelemetryCollector.trimBackgroundApps(context)
+        val freedMb = TelemetryCollector.trimBackgroundApps(context, pkg)
         val m = TelemetryCollector.read(context)
         val adpf = ThermalHeadroomMonitor.sample(context, m.batteryTempC, m.isCharging)
 

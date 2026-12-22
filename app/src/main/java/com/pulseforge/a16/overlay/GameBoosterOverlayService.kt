@@ -95,7 +95,7 @@ class GameBoosterOverlayService : Service() {
 
             // REAL-TIME AUTOMATIC LAG & FREEZE HEALING!
             if (rootView?.visibility == View.VISIBLE) {
-                val heal = AutoLagHealer.evaluateAndHeal(this@GameBoosterOverlayService, force = false)
+                val heal = AutoLagHealer.evaluateAndHeal(this@GameBoosterOverlayService, force = false, excludePkg = currentPkg)
                 if (heal.triggered) statusText?.text = heal.summaryTa
                 val borderCol = when (heal.severity) {
                     "CRITICAL" -> Color.rgb(244, 63, 94)
@@ -135,9 +135,18 @@ class GameBoosterOverlayService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        refreshOverlayBounds()
+    }
+
+    private fun refreshOverlayBounds() {
         val dm = resources.displayMetrics
-        val maxY = (dm.heightPixels - 160).coerceAtLeast(60)
-        rootParams.y = (dm.heightPixels * AutoPrefs.getEdgeYFrac(this)).toInt().coerceIn(40, maxY)
+        val minY = (dm.heightPixels * 0.12f).toInt().coerceAtLeast(dp(24))
+        val maxY = (dm.heightPixels * 0.72f).toInt().coerceAtLeast(minY + 10)
+        rootParams.y = (dm.heightPixels * AutoPrefs.getEdgeYFrac(this)).toInt().coerceIn(minY, maxY)
+        rootParams.x = dp(4)
+        panelView?.layoutParams = (panelView?.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            width = dp(268).coerceAtMost((dm.widthPixels * 0.68f).toInt())
+        }
         try {
             rootView?.let { windowManager.updateViewLayout(it, rootParams) }
         } catch (_: Throwable) {}
@@ -167,6 +176,7 @@ class GameBoosterOverlayService : Service() {
                 javaFlagsBtn?.visibility = if (isJavaMode) View.VISIBLE else View.GONE
                 statusText?.text = boost.summaryTa
                 rootView?.visibility = View.VISIBLE
+                refreshOverlayBounds()
                 getSystemService(NotificationManager::class.java)
                     .notify(101, buildNotification("$title · Auto-Boosted"))
             }
@@ -218,7 +228,12 @@ class GameBoosterOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = (if (onRightEdge) Gravity.END else Gravity.START) or Gravity.TOP
+            x = dp(4)
             y = (dm.heightPixels * AutoPrefs.getEdgeYFrac(this@GameBoosterOverlayService)).toInt()
+                .coerceIn((dm.heightPixels * 0.12f).toInt(), (dm.heightPixels * 0.72f).toInt().coerceAtLeast(80))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
 
         val container = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -255,7 +270,7 @@ class GameBoosterOverlayService : Service() {
         // PRIMARY 2x2 CLEAN GRID (No clutter!)
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row1.addView(pillBtn("Auto-Fix", primary = true) {
-            val res = AutoLagHealer.evaluateAndHeal(this, force = true)
+            val res = AutoLagHealer.evaluateAndHeal(this, force = true, excludePkg = currentPkg)
             statusText?.text = res.summaryTa
         })
         row1.addView(pillBtn("DND") {
@@ -318,30 +333,34 @@ class GameBoosterOverlayService : Service() {
         panel.addView(headRow); panel.addView(stats); panel.addView(row1); panel.addView(row2); panel.addView(more); panel.addView(status)
         panelView = panel
 
-        // Minimal translucent vertical pull-tab handle
+        // Crisp, high-contrast vertical pull-tab handle (visible on dark loading screens too)
         val handle = TextView(this).apply {
-            text = "PF"; setTextColor(Color.rgb(6, 16, 26)); textSize = 10f
-            setPadding(dp(8), dp(18), dp(7), dp(18))
+            text = "PF"; setTextColor(Color.WHITE); textSize = 10.5f
+            setPadding(dp(10), dp(22), dp(9), dp(22))
             background = GradientDrawable().apply {
-                setColor(Color.argb(200, 56, 189, 248))
-                cornerRadii = if (onRightEdge) floatArrayOf(22f, 22f, 0f, 0f, 0f, 0f, 22f, 22f)
-                else floatArrayOf(0f, 0f, 22f, 22f, 22f, 22f, 0f, 0f)
+                setColor(Color.argb(235, 14, 165, 233))
+                setStroke(dp(1), Color.argb(220, 224, 242, 254))
+                cornerRadii = if (onRightEdge) floatArrayOf(24f, 24f, 0f, 0f, 0f, 0f, 24f, 24f)
+                else floatArrayOf(0f, 0f, 24f, 24f, 24f, 24f, 0f, 0f)
             }
             var startY = 0; var touchY = 0f; var moved = false
             setOnTouchListener { _, ev ->
+                val curDm = resources.displayMetrics
+                val minY = (curDm.heightPixels * 0.12f).toInt().coerceAtLeast(dp(24))
+                val maxY = (curDm.heightPixels * 0.72f).toInt().coerceAtLeast(minY + 10)
                 when (ev.action) {
                     MotionEvent.ACTION_DOWN -> { startY = rootParams.y; touchY = ev.rawY; moved = false; true }
                     MotionEvent.ACTION_MOVE -> {
                         val dy = (ev.rawY - touchY).toInt()
                         if (abs(dy) > 10) {
-                            moved = true; rootParams.y = (startY + dy).coerceIn(60, dm.heightPixels - 200)
+                            moved = true; rootParams.y = (startY + dy).coerceIn(minY, maxY)
                             rootView?.let { windowManager.updateViewLayout(it, rootParams) }
                         }
                         true
                     }
                     MotionEvent.ACTION_UP -> {
                         if (moved) {
-                            AutoPrefs.setEdgeYFrac(this@GameBoosterOverlayService, rootParams.y.toFloat() / dm.heightPixels)
+                            AutoPrefs.setEdgeYFrac(this@GameBoosterOverlayService, rootParams.y.toFloat() / curDm.heightPixels)
                         } else {
                             performClick()
                             expanded = !expanded

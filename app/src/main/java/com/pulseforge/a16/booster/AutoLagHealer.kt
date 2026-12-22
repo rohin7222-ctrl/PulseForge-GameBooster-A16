@@ -31,7 +31,7 @@ object AutoLagHealer {
     @Volatile
     var enabled: Boolean = true
 
-    fun evaluateAndHeal(context: Context, force: Boolean = false): HealEvent {
+    fun evaluateAndHeal(context: Context, force: Boolean = false, excludePkg: String? = null): HealEvent {
         val m = TelemetryCollector.read(context)
         val adpf = ThermalHeadroomMonitor.sample(context, m.batteryTempC, m.isCharging)
         val thermalStatus = readThermalStatus(context)
@@ -71,7 +71,7 @@ object AutoLagHealer {
 
         // 1. Automatic safe RAM trim (zero root)
         if (lowRam || force) {
-            freedMb = TelemetryCollector.trimBackgroundApps(context)
+            freedMb = TelemetryCollector.trimBackgroundApps(context, excludePkg)
             taken.add("RAM +${freedMb}MB")
         }
 
