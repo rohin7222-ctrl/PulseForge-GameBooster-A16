@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">PulseForge</string>
+    <string name="overlay_channel_name">PulseForge Game Overlay</string>
+    <string name="a11y_service_desc">Detects when a game starts so PulseForge can automatically show the floating side-bar and auto-hide it when you exit the game. Zero screen text scraping.</string>
+</resources>

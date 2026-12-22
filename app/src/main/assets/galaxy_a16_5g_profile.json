@@ -1,0 +1,70 @@
+{
+  "brand": "PulseForge",
+  "version": "1.0.0",
+  "created_date": "2026-12-22",
+  "target_device": {
+    "product_name": "Samsung Galaxy A16 5G",
+    "model_name": "SM-A166P/DS",
+    "region_csc": "INS (India)",
+    "soc": "MediaTek Dimensity 6300 (6 nm)",
+    "cpu": {
+      "cores_total": 8,
+      "performance_cluster": "2x ARM Cortex-A76 @ 2.4 GHz",
+      "efficiency_cluster": "6x ARM Cortex-A55 @ 2.0 GHz"
+    },
+    "gpu": "ARM Mali-G57 MC2",
+    "ram_gb": 6,
+    "ram_usable_approx_mb": 5650,
+    "safe_free_ram_floor_mb": 900,
+    "critical_ram_freeze_mb": 520,
+    "battery": {
+      "typical_mah": 5000,
+      "rated_mah": 4860
+    },
+    "display": {
+      "type": "Super AMOLED",
+      "refresh_rate_hz": 90,
+      "resolution": "1080x2340"
+    },
+    "software": {
+      "one_ui": "9.0",
+      "android_version": 17,
+      "build_number": "CP2A.260605.016.A166PXXU9EZK4",
+      "baseband": "A166PXXU9EZK4",
+      "kernel": "6.18.21-android17-5-p92afa21-abogkiA166PXXU9EZK4-4k",
+      "knox_version": "3.14 (API 41)",
+      "security_patch": "2026-11-05",
+      "google_play_system": "2026-09-01"
+    }
+  },
+  "thermal_policy": {
+    "cool_c": 34.0,
+    "optimal_max_c": 38.5,
+    "warm_throttle_start_c": 40.0,
+    "hot_freeze_risk_c": 42.5,
+    "critical_emergency_c": 45.0
+  },
+  "overlay_policy": {
+    "google_play_sidekick_position": "top_left_or_right_edge_configurable",
+    "pulseforge_default_edge": "right_lower_mid",
+    "pulseforge_default_y_fraction": 0.62,
+    "safe_margin_dp": 12,
+    "auto_snap_opposite_sidekick": true
+  },
+  "optimization_modes": {
+    "no_root_level_1": [
+      "ram_pressure_alert_and_cache_trim",
+      "dnd_focus_notification_shield",
+      "adaptive_brightness_lock_against_thermal_spike",
+      "shade_freeze_watchdog_and_quick_recovery",
+      "on_device_slm_per_game_settings_advisor"
+    ],
+    "shizuku_adb_level_2": [
+      "cmd_game_mode_performance_standard_battery",
+      "cmd_game_downscale_resolution_intervention",
+      "dumpsys_gfxinfo_real_frame_time_and_fps",
+      "dumpsys_thermalservice_skin_temp",
+      "background_process_standby_bucket_restrict"
+    ]
+  }
+}
