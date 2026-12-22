@@ -251,7 +251,21 @@ private fun CleanPulseForgeApp(
                             Text(if (showAi) "▴" else "▾", color = muted)
                         }
                         if (showAi) {
-                            OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Describe lag / freeze") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                label = { Text("Describe lag / freeze") },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    cursorColor = accent,
+                                    focusedBorderColor = accent,
+                                    unfocusedBorderColor = muted.copy(alpha = 0.45f),
+                                    focusedLabelColor = accent,
+                                    unfocusedLabelColor = muted
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Button(onClick = { advice = slm.classify(query) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("Analyze") }
                             advice?.let { Text("${it.titleTa}: ${it.adviceTa}", color = Color(0xFFDCE7F5), fontSize = 12.5.sp) }
                         }
